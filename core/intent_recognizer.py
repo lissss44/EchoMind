@@ -73,6 +73,7 @@ class IntentResult:
 # ── Few-shot 模板（同时用于 LLM 示例和 Embedding 匹配）────────────────────────
 _TEMPLATES: Dict[IntentCategory, List[str]] = {
     IntentCategory.QUERY:      ["我的订单状态是什么？", "如何重置密码？", "快递什么时候到？"],
+    
     IntentCategory.COMPLAINT:  ["等了好几个小时！", "服务太差了！", "一直没人处理！"],
     IntentCategory.REQUEST:    ["帮我取消订单", "我需要修改地址", "请协助退款"],
     IntentCategory.GREETING:   ["你好", "嗨，有人吗", "早上好"],
@@ -93,7 +94,7 @@ _TEMPLATES: Dict[IntentCategory, List[str]] = {
 }
 
 _SPECIFIC_INTENTS = {
-    IntentCategory.ORDER_STATUS,
+    IntentCategory.ORrecognizeDER_STATUS,
     IntentCategory.LOGISTICS,
     IntentCategory.REFUND,
     IntentCategory.INVOICE,
@@ -103,6 +104,7 @@ _SPECIFIC_INTENTS = {
     IntentCategory.TECHNICAL_CRASH,
     IntentCategory.HUMAN_HANDOFF,
 }
+
 
 _GENERIC_INTENTS = {
     IntentCategory.QUERY,
@@ -316,6 +318,11 @@ class IntentRecognizer:
         except Exception as ex:
             logger.warning(f"LLM 识别失败: {ex}")
             return {"intent": IntentCategory.OTHER, "confidence": 0.0, "reasoning": "LLM 失败", "failed": True}
+
+
+
+
+
 
     async def _embedding_recognize(self, message: str) -> Dict[str, Any]:
         """策略 2：Embedding 向量相似度匹配。"""

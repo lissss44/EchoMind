@@ -50,6 +50,7 @@ class AgentType(Enum):
     GENERAL   = "general"    # 通用客服
     TECHNICAL = "technical"  # 技术支持
     BILLING   = "billing"    # 账单/退款
+
     ESCALATION = "escalation" # 人工升级与交接
 
 
@@ -898,6 +899,7 @@ class AgentOrchestrator:
 
         # 复杂问题自动并行协作，例如同一句同时涉及登录故障和扣款/退款。
         decision = self._route_decision(req)
+
         if decision.multi_agent:
             return await self.run_parallel(req, decision)
 
@@ -984,6 +986,7 @@ class AgentOrchestrator:
         self._record_tool_trace(result)
         return result
 
+
     # ── 路由逻辑 ──────────────────────────────────────────────────────────────
 
     def _route(self, intent: Optional[IntentCategory], urgency: Optional[UrgencyLevel]) -> AgentType:
@@ -1011,6 +1014,7 @@ class AgentOrchestrator:
         先处理紧急/转人工，再用领域分数决定主 Agent 和辅助 Agent。
         这样可以表达“主处理 + 辅助诊断”，避免关键词命中后无主次地拼接。
         """
+
         if req.urgency == UrgencyLevel.CRITICAL:
             return RoutingDecision(
                 primary_agent=AgentType.ESCALATION,
@@ -1025,12 +1029,18 @@ class AgentOrchestrator:
                 confidence=max(req.intent_confidence, 0.8),
             )
 
+
+        #{agent_type: score}，按意图（llm embedding，）、关键词和实体打分
         scores = self._domain_scores(req)
+
+
+
         degraded_agents = {
             agent_type
             for agent_type in (AgentType.TECHNICAL, AgentType.BILLING)
             if scores.get(agent_type, 0.0) > 0 and self._monitor_degraded(agent_type)
         }
+
         available_scores = {
             agent_type: score
             for agent_type, score in scores.items()
@@ -1045,9 +1055,11 @@ class AgentOrchestrator:
             )
 
         ordered = sorted(available_scores.items(), key=lambda item: item[1], reverse=True)
+
         primary_agent, primary_score = ordered[0]
 
         collaboration_targets = self._collaboration_targets(req)
+
         supporting_agents = [
             agent_type
             for agent_type in collaboration_targets
@@ -1064,6 +1076,8 @@ class AgentOrchestrator:
             ]
 
         reason = self._routing_reason(req, available_scores, primary_agent, supporting_agents)
+
+      
         if degraded_agents:
             degraded_text = ", ".join(sorted(agent.value for agent in degraded_agents))
             reason += f", monitor_fallback=[{degraded_text}]"
@@ -1075,7 +1089,9 @@ class AgentOrchestrator:
         )
 
     def _domain_scores(self, req: Request) -> Dict[AgentType, float]:
+
         """按意图、关键词和实体为各领域 Agent 打分。"""
+
         msg = req.message.lower()
         scores = {
             AgentType.GENERAL: 0.1,
@@ -1152,6 +1168,8 @@ class AgentOrchestrator:
             f"primary={primary_agent.value}, supporting={support_text}, scores=[{score_text}]"
         )
 
+
+
     def _collaboration_targets(self, req: Request) -> List[AgentType]:
         """
         判断是否需要多个 Agent 并行协作。
@@ -1184,6 +1202,8 @@ class AgentOrchestrator:
         # 保持顺序去重，并只返回当前有实例的 Agent 类型。
         deduped = list(dict.fromkeys(targets))
         return [agent_type for agent_type in deduped if self._pool.get(agent_type)]
+
+
 
     @staticmethod
     def _needs_clarification(req: Request) -> bool:

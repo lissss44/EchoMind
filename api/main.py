@@ -175,6 +175,8 @@ async def lifespan(app: FastAPI):
     _refresh_agent_tools()
     await _mcp_client.start()
 
+
+
     # 性能监控（可选启动 Prometheus）
     prom_port = int(os.getenv("PROMETHEUS_PORT", "0")) or None
     _monitor = PerformanceMonitor(
@@ -199,6 +201,8 @@ async def lifespan(app: FastAPI):
         model=cfg["model"],
         baseline_path=os.getenv("EVAL_BASELINE_PATH", "/app/data/eval/baseline.json"),
     )
+
+
 
     from core.concurrency import ProfileUpdater
     _profile_updater = ProfileUpdater(_memory, workers=int(os.getenv("PROFILE_UPDATE_WORKERS", "4")))
@@ -360,6 +364,7 @@ async def reload_skills():
 
 @app.post("/chat", response_model=ChatResponse)
 async def chat(req: ChatRequest, http_request: HTTPRequest):
+
     """
     主对话接口。完整流程：
       记忆读取 → 意图识别 → Agent 路由 → 执行 → 记忆写入
@@ -392,9 +397,11 @@ async def chat(req: ChatRequest, http_request: HTTPRequest):
                 previous = ChatResponse(**receipt["response"])
                 if previous.status != "failed" or not previous.retryable:
                     return render(previous)
+                
             # 1. 读取记忆上下文
             with measure_stage("memory_read"):
                 mem_ctx = await _memory.get_context(req.user_id, conv_id, query=req.message)
+
 
             # 2. 构建编排请求（含对话历史，用于意图识别上下文）
             history = [
@@ -402,6 +409,7 @@ async def chat(req: ChatRequest, http_request: HTTPRequest):
                 for m in mem_ctx.recent_messages[-5:]
             ] if mem_ctx.recent_messages else None
 
+            # 3. 意图识别
             with measure_stage("intent"):
                 intent_result = await _orchestrator.recognize_intent(req.message, history=history)
             full_context = mem_ctx.to_prompt_text()
